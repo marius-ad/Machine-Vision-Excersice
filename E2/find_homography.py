@@ -51,16 +51,29 @@ def find_homography_ransac(source_points: np.ndarray,
     epsilon = m / N
 
     # define helper function to calculate inliers
+    # expand source points to homogeneous coordinates with shape (n, 3)
+    source_homogene = np.column_stack((
+        source_points, np.ones(N)
+    ))
     def calcuate_inliers(H) -> np.ndarray:
         # apply H to all points in source space
         # analog to the formula in the exercise sheet
-        transformed_points = np.array([
-            (
-                (H[0, 0]*p[0] + H[0, 1]*p[1] + H[0, 2]) / (H[2, 0]*p[0] + H[2, 1]*p[1] + H[2, 2]),
-                (H[1, 0]*p[0] + H[1, 1]*p[1] + H[1, 2]) / (H[2, 0]*p[0] + H[2, 1]*p[1] + H[2, 2])
-            )
-            for p in source_points
-        ])
+
+        # calculate transformed points with loop for understanding
+        # transformed_points = np.array([
+        #     (
+        #         (H[0, 0]*p[0] + H[0, 1]*p[1] + H[0, 2]) / (H[2, 0]*p[0] + H[2, 1]*p[1] + H[2, 2]),
+        #         (H[1, 0]*p[0] + H[1, 1]*p[1] + H[1, 2]) / (H[2, 0]*p[0] + H[2, 1]*p[1] + H[2, 2])
+        #     )
+        #     for p in source_points
+        # ])
+
+        # calculate transformed points with vectorization for performance
+        # points are stored as rows, therefore use H.T to apply H to each point
+        projected_points = source_homogene @ H.T
+        # divide x and y by w, and keep only x and y coordinates
+        transformed_points = projected_points[:, :2] / projected_points[:, 2:3]
+
 
         # calculate euclidean distance between transformed source points and target points
         euclid_dist = np.linalg.norm(transformed_points - target_points, axis=1)
@@ -128,12 +141,24 @@ def find_homography_leastsquares(source_points: np.ndarray, target_points: np.nd
     # build matrix A along to exercise sheet
     A = np.zeros((len(source_points) * 2, 8))
 
-    for i in range(len(source_points)):
-        x, y = source_points[i]
-        x_, y_ = target_points[i]
+    # build A with loop for understanding
+    # for i in range(len(source_points)):
+    #     x, y = source_points[i]
+    #     x_, y_ = target_points[i]
 
-        A[2*i] = [x, y, 1, 0, 0, 0, -x_*x, -x_*y]
-        A[2*i +1] = [0, 0, 0, x, y, 1, -y_*x, -y_*y]
+    #     A[2*i] = [x, y, 1, 0, 0, 0, -x_*x, -x_*y]
+    #     A[2*i +1] = [0, 0, 0, x, y, 1, -y_*x, -y_*y]
+
+    # build A with vectorization for performance
+    # slicing: start:stop:stepsize
+    A[0::2, 0:2] = source_points
+    A[0::2, 2:3] = 1
+    A[1::2, 3:5] = source_points
+    A[1::2, 5:6] = 1
+
+    A[0::2, 6:8] = -target_points[:, 0:1] * source_points
+    A[1::2, 6:8] = -target_points[:, 1:2] * source_points
+
 
     # build vector b along to exercise sheet
     b = target_points.flatten()

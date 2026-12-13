@@ -25,12 +25,17 @@ def sobel(img: np.array) -> (np.array, np.array):
     """
     ######################################################
     
-    # make sure dtype=float32 and values in range [0, 1]
-    img = img.astype(np.float32)
-    mi, ma = np.min(img), np.max(img)
-    if mi < 0.0 or ma > 1.0:
+    # img is already np.float32 and should be in range [0, 1] beacause of the preprocessing in main.py
+    # but because of float32 precision and rounding errors, the values can be slightly outside of this range.
+    # f.e. with circle.jpg, min is -6.661338e-16
+    # therefore, we clip the values to [0, 1] if error > eps = 1e-6
+    # else we normalize by min and max
+    mi, ma, eps = np.min(img), np.max(img), 1e-12
+    if mi < -eps or ma > 1.0 + eps:
         print("Warning: Input image is not in range [0, 1]. Normalizing it to [0, 1].")
         img = (img - mi) / (ma - mi) if ma > mi else np.zeros_like(img)
+    else:
+        img = np.clip(img, 0.0, 1.0)
 
     # define filter kernel
     g_x = np.array([[-1,0,1],

@@ -12,7 +12,6 @@ Tutors: machinevision@acin.tuwien.ac.at
 from pathlib import Path
 
 import cv2
-import math
 import numpy as np
 
 from blur_gauss import blur_gauss
@@ -38,9 +37,10 @@ if __name__ == '__main__':
     img_gray = img_gray.astype(np.float32) / 255.
     #show_image(img_gray, "Original Image", save_image=save_image, use_matplotlib=matplotlib_plotting)
 
-    # test gaussian noise
-    np.random.seed(1160)
-    img_gray = add_gaussian_noise(img_gray, mean=0, sigma=0.1)
+    # ---test gaussian noise ---
+    #np.random.seed(1160)
+    #img_gray = add_gaussian_noise(img_gray, mean=0, sigma=0.1)
+    # --------------------------
 
 
     # 1. Blur Image
@@ -48,9 +48,9 @@ if __name__ == '__main__':
     img_blur = blur_gauss(img_gray, sigma)
     show_image(img_blur, "Blurred Image", save_image=save_image, use_matplotlib=matplotlib_plotting)
 
-    # test - plotting of row intensities of blurred image
+    # --- test - plotting of row intensities of blurred image ---
     #plot_row_intensities(img_blur, row=img_blur.shape[0]//2, title="Row Intensities of Blurred Image", save_image=False)
-
+    # -----------------------------------------------------------
 
     # 2. Edge Detection
     gradients, orientations = sobel(img_blur)
@@ -66,7 +66,7 @@ if __name__ == '__main__':
     show_image(edges, "Non-maximum suppresion", save_image=save_image, use_matplotlib=matplotlib_plotting)
 
     # 4. Hysteresis Thresholding
-    hyst_method_auto = False
+    hyst_method_auto = True
     if hyst_method_auto:
         canny_edges = hyst_thresh_auto(edges, 0.7, 0.3)
     else:

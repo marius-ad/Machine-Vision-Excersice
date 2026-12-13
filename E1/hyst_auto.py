@@ -52,7 +52,7 @@ def hyst_thresh_auto(edges_in: np.array, low_prop: float, high_prop: float) -> n
     low_threshold = np.percentile(edges_in[edges_in > 0], (1 - low_prop) * 100)
     high_threshold = np.percentile(edges_in[edges_in > 0], (1 - high_prop) * 100)
 
-    #print(low_threshold, high_threshold)
+    print(low_threshold, high_threshold)
 
     # run hysteresis thresholding with the calculated thresholds
     hyst_out = hyst_thresh(edges_in, low_threshold, high_threshold)
