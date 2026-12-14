@@ -132,10 +132,32 @@ def iterative_kmeans(points: np.ndarray,
     """
     ######################################################
     # Write your own code here
-    centers = np.zeros(shape=(max_n_clusters, 3), dtype=np.float32)
-    labels = np.zeros(shape=(len(points),), dtype=int)
+    best_centers = np.zeros(shape=(max_n_clusters, 3), dtype=np.float32)
+    best_labels = np.zeros(shape=(len(points),), dtype=int)
+    best_score = -np.inf
 
-    return centers, labels
+    for k in range(2, max_n_clusters + 1):
+
+        # Run k-means with k clusters
+        centers, labels = kmeans(points, k, n_iterations, max_singlerun_iterations)
+
+        # Skip results with less than two remaining clusters
+        if len(centers) < 2:
+            continue
+
+        # Calculate silhouette score
+        score = silhouette_score(points, centers, labels)
+
+        # Update best result
+        if score > best_score:
+            best_score = score
+            best_centers = centers.copy()
+            best_labels = labels.copy()
+
+    if best_score == -np.inf:
+        raise ValueError("No valid clustering found.")
+
+    return best_centers, best_labels
 
 
 def gmeans(points: np.ndarray,
@@ -161,10 +183,90 @@ def gmeans(points: np.ndarray,
     """
     ######################################################
     # Write your own code here
-    centers = np.zeros(shape=(0, 3), dtype=np.float32)
     labels = np.zeros(shape=(len(points),), dtype=int)
 
-    return centers, labels
+    # First center
+    centers = np.array([points.mean(axis=0)], dtype=np.float32)
+
+    # Step 2-8
+    k = 1
+
+    while True:
+
+        centers, labels = kmeans(points, n_clusters=k, n_iterations=1, max_singlerun_iterations=max_singlerun_iterations, centers_in=centers)
+
+        new_centers = []
+        split_occurred = False
+
+        # Init children clusters
+        for cluster in np.unique(labels):
+
+            points_in = points[labels == cluster]
+
+            # Skip clusters with too few points
+            if len(points_in) < 3:
+                new_centers.append(centers[cluster])
+                continue
+
+            # Eigenvector and eigenvalue of cluster
+            cov = np.cov(points_in, rowvar=False)
+            eigenvalues, eigenvectors = np.linalg.eigh(cov)
+
+            idx = np.argmax(eigenvalues)
+            lam = eigenvalues[idx]
+            s = eigenvectors[:, idx]
+
+            # Skip clusters without spatial variance
+            if lam <= 0:
+                new_centers.append(centers[cluster])
+                continue
+
+            # Initialize child centers
+            c_1 = centers[cluster] + s * np.sqrt(2 * lam / np.pi)
+            c_2 = centers[cluster] - s * np.sqrt(2 * lam / np.pi)
+
+            # Run local k-means with two child centers
+            centers_child, labels_child = kmeans(points_in, n_clusters=2, n_iterations=1, max_singlerun_iterations=max_singlerun_iterations, centers_in=np.array([c_1, c_2]))
+
+            # Check if both child clusters survived
+            if len(centers_child) < 2:
+                new_centers.append(centers[cluster])
+                continue
+
+            # Project points onto the vector between child centers
+            v = centers_child[0] - centers_child[1]
+
+            if np.linalg.norm(v) == 0:
+                new_centers.append(centers[cluster])
+                continue
+
+            x_projected = np.dot(points_in, v) / np.linalg.norm(v) ** 2
+
+            # Skip projections without variance
+            if np.std(x_projected) == 0:
+                new_centers.append(centers[cluster])
+                continue
+
+            # Perform the Anderson-Darling test for normality with the projected points
+            estimation, critical, _ = anderson(x_projected)
+
+            if estimation <= critical[-1] * tolerance:
+                # Keep parent center
+                new_centers.append(centers[cluster])
+            else:
+                # Replace parent center with updated child centers
+                new_centers.extend(centers_child)
+                split_occurred = True
+
+        # Check for convergence
+        if not split_occurred:
+            break
+
+        # Update centers and number of clusters
+        centers = np.array(new_centers, dtype=np.float32)
+        k = len(centers)
+
+    return centers.astype(np.float32), labels
 
 
 def dbscan(points: np.ndarray,
@@ -191,5 +293,57 @@ def dbscan(points: np.ndarray,
     ######################################################
     # Write your own code here
     labels = np.zeros(shape=(len(points),), dtype=int)
+    new_label = 0
+
+    # Helper function to retrieve neighborhood
+    def get_neighborhood(i):
+        distances = np.linalg.norm(points - points[i], axis=1)
+        return np.where(distances <= eps)[0]
+
+    for i, point in enumerate(points):
+
+        # Skip already visited points
+        if labels[i] != 0:
+            continue
+
+        # Retrieve all points in an epsilon-neighborhood
+        neighborhood = get_neighborhood(i)
+
+        # Mark noise points
+        if len(neighborhood) < min_samples:
+            labels[i] = -1
+            continue
+
+        # Start a new cluster
+        new_label += 1
+        labels[i] = new_label
+
+        # Initialize points for cluster expansion
+        neighbors = list(neighborhood)
+
+        # Iteratively expand the cluster
+        for p in neighbors:
+
+            # Previously marked noise can become a border point
+            if labels[p] == -1:
+                labels[p] = new_label
+                continue
+
+            # Skip already visited points
+            if labels[p] != 0:
+                continue
+
+            # Assign point to current cluster
+            labels[p] = new_label
+
+            # Retrieve neighborhood of current point
+            neighborhood_p = get_neighborhood(p)
+
+            # Expand cluster only if p is a core point
+            if len(neighborhood_p) >= min_samples:
+                neighbors.extend(neighborhood_p)
+
+    # Convert cluster labels to start at zero, keep noise at -1
+    labels[labels > 0] -= 1
 
     return labels

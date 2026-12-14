@@ -24,13 +24,13 @@ from helper_functions import *
 if __name__ == '__main__':
 
     # Selects which single-plane file to use
-    pointcloud_idx = 0
+    pointcloud_idx = 1
 
-    # Pick which clustering algorithm to apply:
+    # Pick which clustering algorithm to apply: 
     use_kmeans = True
-    use_iterative_kmeans = False
-    use_gmeans = False
-    use_dbscan = False
+    use_iterative_kmeans = True
+    use_gmeans = True
+    use_dbscan = True
 
     # RANSAC parameters:
     confidence = 0.85

@@ -39,7 +39,40 @@ def silhouette_score(points: np.ndarray,
     """
     ######################################################
     # Write your own code here
-    score = -1.
+    
+    # intra-cluster distance
+    a =  np.zeros(shape=(len(points),), dtype=np.float32)
+
+    for i, point in enumerate(points):
+        points_in = points[labels == labels[i]]
+
+        # ignore single-point clusters
+        if len(points_in) > 1:
+            distances = distance.cdist(point.reshape(1, 3), points_in, metric='euclidean')
+            a[i] = distances.sum() / (len(points_in) - 1)  
+
+
+    # mean nearest-cluster distance
+    b = np.full(shape=(len(points),), fill_value=np.inf, dtype=np.float32)
+
+    for i, point in enumerate(points):
+        for cluster in np.unique(labels[labels != labels[i]]):
+            distances = distance.cdist(point.reshape(1, 3), points[labels == cluster], metric='euclidean')
+            b[i] = min(b[i], distances.mean())
+
+    # silhoutte score
+    nenner = np.maximum(a, b)
+
+    # avoid division by zero incase of similar points
+    s = np.divide(b-a, nenner, out=np.zeros_like(a), where = nenner > 0)
+
+    # Set silhouette score of single-point clusters to zero
+    for cluster in np.unique(labels):
+        if np.sum(labels == cluster) == 1:
+            s[labels == cluster] = 0
+
+    # Mean silhouette score
+    score = s.mean()
 
     return score
 
